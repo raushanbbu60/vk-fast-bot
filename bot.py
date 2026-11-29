@@ -44,7 +44,6 @@ def find_latest_video_id():
         "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7"
     }
     res = requests.get(PAGE_URL, headers=headers, timeout=15)
-    # vk.ru के HTML से सीधे video-owner_id_video_id ढूंढना
     matches = re.findall(r'video(-\d+_\d+)', res.text)
     if matches:
         return matches[0]
