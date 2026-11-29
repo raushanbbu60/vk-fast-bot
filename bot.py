@@ -23,7 +23,6 @@ def save_last_id(post_id):
         f.write(str(post_id))
 
 def auto_edit_video(input_path, output_path):
-    # 3% ज़ूम, 2% स्पीड, हल्का कलर बदलाव और पुराना मेटाडाटा साफ़
     cmd = [
         "ffmpeg", "-y", "-i", input_path,
         "-vf", "crop=iw*0.97:ih*0.97,scale=iw:ih,setpts=0.98*PTS,eq=brightness=0.01:contrast=1.02",
@@ -111,5 +110,4 @@ def main():
             print("Error:", e)
         time.sleep(30)
 
-if name == "main":
-    main()
+main()
