@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import subprocess
 import requests
@@ -7,14 +8,10 @@ import yt_dlp
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 VK_COOKIES = os.environ.get("VK_COOKIES", "")
-CHANNEL_URLS = [
-    "https://vk.com",
-    "https://vk.com"
-]
+PAGE_URL = "https://vk.ru"
 STATE_FILE = "last_id.txt"
 COOKIE_FILE = "cookies.txt"
 
-# GitHub Secret से cookies.txt फाइल बनाना
 if VK_COOKIES:
     with open(COOKIE_FILE, "w", encoding="utf-8") as cf:
         cf.write(VK_COOKIES)
@@ -41,43 +38,31 @@ def auto_edit_video(input_path, output_path):
     ]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-def get_latest_video():
-    ydl_opts = {
-        "playlistend": 2,
-        "extract_flat": True,
-        "quiet": True,
-        "ignoreerrors": True
+def find_latest_video_id():
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7"
     }
-    if os.path.exists(COOKIE_FILE):
-        ydl_opts["cookiefile"] = COOKIE_FILE
-
-    for url in CHANNEL_URLS:
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=False)
-                if not info:
-                    continue
-                entries = list(info.get("entries", []))
-                for item in entries:
-                    if item and item.get("id"):
-                        vid_id = str(item.get("id"))
-                        vid_url = item.get("url") or f"https://vk.com{vid_id}"
-                        title = item.get("title") or "New Video"
-                        return vid_id, vid_url, title
-        except Exception as e:
-            print(f"Check error on {url}: {e}", flush=True)
-    return None, None, None
+    res = requests.get(PAGE_URL, headers=headers, timeout=15)
+    # vk.ru के HTML से सीधे video-owner_id_video_id ढूंढना
+    matches = re.findall(r'video(-\d+_\d+)', res.text)
+    if matches:
+        return matches[0]
+    return None
 
 def check_and_send():
-    print("Scanning VK with cookies...", flush=True)
-    vid_id, vid_url, title = get_latest_video()
+    print("Checking vk.ru page...", flush=True)
+    vid_id = find_latest_video_id()
     if not vid_id:
-        print("No video found in this scan.", flush=True)
+        print("Could not extract video ID from vk.ru", flush=True)
         return
 
+    print(f"Latest video ID on page: {vid_id}", flush=True)
     last_id = get_last_id()
+
     if vid_id != last_id:
-        print(f"New video found: {vid_id} | Downloading...", flush=True)
+        vid_url = f"https://vk.ru{vid_id}"
+        print(f"Downloading {vid_url}...", flush=True)
         raw_file = "raw_video.mp4"
         edited_file = "edited_video.mp4"
 
@@ -102,7 +87,7 @@ def check_and_send():
             with open(final_file, "rb") as vf:
                 res = requests.post(
                     tg_url,
-                    data={"chat_id": CHAT_ID, "caption": title[:900]},
+                    data={"chat_id": CHAT_ID, "caption": f"New Video: {vid_url}"},
                     files={"video": vf},
                     timeout=90
                 ).json()
@@ -122,7 +107,7 @@ def main():
         try:
             check_and_send()
         except Exception as e:
-            print("Loop Error:", e, flush=True)
+            print("Error:", e, flush=True)
         time.sleep(30)
 
 main()
