@@ -35,6 +35,7 @@ def auto_edit_video(input_path, output_path):
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def check_and_send():
+    print("Checking VK page...", flush=True)
     url = "https://vk.com"
     params = {
         "domain": DOMAIN,
@@ -43,7 +44,13 @@ def check_and_send():
         "v": "5.199"
     }
     res = requests.get(url, params=params, timeout=15).json()
+    
+    if "error" in res:
+        print("VK API Error:", res["error"], flush=True)
+        return
+
     items = res.get("response", {}).get("items", [])
+    print(f"Found {len(items)} posts", flush=True)
     
     last_id = get_last_id()
     
@@ -61,38 +68,41 @@ def check_and_send():
         if post_id > last_id:
             attachments = post.get("attachments", [])
             has_video = any(att["type"] == "video" for att in attachments)
+            print(f"Post {post_id} | has_video={has_video}", flush=True)
             
             if has_video:
                 post_url = f"https://vk.com{post['owner_id']}_{post_id}"
                 raw_file = f"raw_{post_id}.mp4"
                 edited_file = f"edited_{post_id}.mp4"
                 
+                print(f"Downloading {post_url}...", flush=True)
                 ydl_opts = {
                     "format": "best[ext=mp4]/best",
                     "outtmpl": raw_file,
-                    "quiet": True
                 }
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     ydl.download([post_url])
                 
                 if os.path.exists(raw_file):
+                    print("Editing video...", flush=True)
                     auto_edit_video(raw_file, edited_file)
                     final_file = edited_file if os.path.exists(edited_file) else raw_file
                     
+                    print("Sending to Telegram...", flush=True)
                     caption = post.get("text", "")[:900] or "New Edited Video"
                     tg_url = f"https://telegram.org{BOT_TOKEN}/sendVideo"
                     with open(final_file, "rb") as vf:
-                        requests.post(
+                        tg_res = requests.post(
                             tg_url,
                             data={"chat_id": CHAT_ID, "caption": caption},
                             files={"video": vf},
                             timeout=60
-                        )
+                        ).json()
+                    print("Telegram response:", tg_res.get("ok"), flush=True)
                     if os.path.exists(raw_file):
                         os.remove(raw_file)
                     if os.path.exists(edited_file):
                         os.remove(edited_file)
-                    print(f"Sent edited video {post_id} to Telegram!")
             
             if post_id > new_max_id:
                 new_max_id = post_id
@@ -106,7 +116,7 @@ def main():
         try:
             check_and_send()
         except Exception as e:
-            print("Error:", e)
+            print("Error:", e, flush=True)
         time.sleep(30)
 
 main()
