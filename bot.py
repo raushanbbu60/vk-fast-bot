@@ -6,11 +6,18 @@ import yt_dlp
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
+VK_COOKIES = os.environ.get("VK_COOKIES", "")
 CHANNEL_URLS = [
     "https://vk.com",
     "https://vk.com"
 ]
 STATE_FILE = "last_id.txt"
+COOKIE_FILE = "cookies.txt"
+
+# GitHub Secret से cookies.txt फाइल बनाना
+if VK_COOKIES:
+    with open(COOKIE_FILE, "w", encoding="utf-8") as cf:
+        cf.write(VK_COOKIES)
 
 def get_last_id():
     if os.path.exists(STATE_FILE):
@@ -41,6 +48,9 @@ def get_latest_video():
         "quiet": True,
         "ignoreerrors": True
     }
+    if os.path.exists(COOKIE_FILE):
+        ydl_opts["cookiefile"] = COOKIE_FILE
+
     for url in CHANNEL_URLS:
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -59,7 +69,7 @@ def get_latest_video():
     return None, None, None
 
 def check_and_send():
-    print("Scanning VK...", flush=True)
+    print("Scanning VK with cookies...", flush=True)
     vid_id, vid_url, title = get_latest_video()
     if not vid_id:
         print("No video found in this scan.", flush=True)
@@ -76,6 +86,9 @@ def check_and_send():
             "outtmpl": raw_file,
             "quiet": True
         }
+        if os.path.exists(COOKIE_FILE):
+            dl_opts["cookiefile"] = COOKIE_FILE
+
         with yt_dlp.YoutubeDL(dl_opts) as ydl:
             ydl.download([vid_url])
 
