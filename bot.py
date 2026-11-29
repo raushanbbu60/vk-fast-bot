@@ -48,10 +48,9 @@ def check_and_send():
     last_id = get_last_id()
     
     if last_id == 0 and items:
-        max_existing = max(p["id"] for p in items if not p.get("is_pinned"))
-        save_last_id(max_existing)
-        print(f"Initialized at post ID: {max_existing}")
-        return
+        valid_ids = [p["id"] for p in items if not p.get("is_pinned")]
+        if valid_ids:
+            last_id = min(valid_ids) - 1
 
     new_max_id = last_id
 
