@@ -1,0 +1,39 @@
+name: 30-Second Fast VK Bot
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-loop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests yt-dlp
+
+      - name: Run 55-min 30-sec loop
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python bot.py
+
+      - name: Save last post ID
+        run: |
+          git config --local user.email "bot@github.com"
+          git config --local user.name "VK Bot"
+          git add last_id.txt
+          git commit -m "Update last_id" || exit 0
+          git push
